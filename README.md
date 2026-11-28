@@ -1,8 +1,13 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/tf-scaleway-modules/.github/main/profile/assets/modules/tf-scaleway-opensearch-logo.png" alt="TF Scaleway OpenSearch" width="600">
+</p>
+
 # Scaleway OpenSearch Terraform Module
 
-[![Apache 2.0][apache-shield]][apache]
-[![Terraform][terraform-badge]][terraform-url]
-[![Scaleway Provider][scaleway-badge]][scaleway-url]
+[![License: Apache 2.0][apache-shield]][apache]
+[![OpenTofu | Terraform >= 1.11][terraform-badge]][terraform-url]
+[![Scaleway provider ~> 2.91][scaleway-badge]][scaleway-url]
+[![Latest release][release-badge]][release-url]
 
 A Terraform/OpenTofu module for one Scaleway Managed OpenSearch deployment (`scaleway_opensearch_deployment`), private network first, with validated inputs and a password edit that can never destroy your data.
 
@@ -27,7 +32,7 @@ A Terraform/OpenTofu module for one Scaleway Managed OpenSearch deployment (`sca
 
 ```hcl
 module "opensearch" {
-  source = "git::https://gitlab.com/leminnov/terraform/modules/scaleway-opensearch.git?ref=v1.0.0"
+  source = "git::https://github.com/tf-scaleway-modules/terraform-scaleway-opensearch.git?ref=v1.0.0"
 
   name               = "my-search"
   opensearch_version = "2.0"
@@ -48,7 +53,7 @@ resource "scaleway_vpc_private_network" "this" {
 }
 
 module "opensearch" {
-  source = "git::https://gitlab.com/leminnov/terraform/modules/scaleway-opensearch.git?ref=v1.0.0"
+  source = "git::https://github.com/tf-scaleway-modules/terraform-scaleway-opensearch.git?ref=v1.0.0"
 
   name               = "my-search"
   opensearch_version = "2.0"
@@ -228,15 +233,19 @@ Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec): `op
 
 Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for details.
 
+Copyright 2026 - This module is independently maintained and not affiliated with Scaleway.
+
 ## Disclaimer
 
-This module is provided "as is" without warranty. Always test in non-production environments first.
+This module is provided "as is" without warranty of any kind. Always test in non-production environments first.
 
 ---
 
+[apache-shield]: https://img.shields.io/badge/License-Apache%202.0-blue
 [apache]: https://opensource.org/licenses/Apache-2.0
-[apache-shield]: https://img.shields.io/badge/License-Apache%202.0-blue.svg
-[terraform-badge]: https://img.shields.io/badge/Terraform-%3E%3D1.11-623CE4
-[terraform-url]: https://www.terraform.io
-[scaleway-badge]: https://img.shields.io/badge/Scaleway%20Provider-%7E%3E2.91-4f0599
-[scaleway-url]: https://registry.terraform.io/providers/scaleway/scaleway/
+[terraform-badge]: https://img.shields.io/badge/OpenTofu%20%7C%20Terraform-%E2%89%A5%201.11-7B42BC
+[terraform-url]: https://opentofu.org
+[scaleway-badge]: https://img.shields.io/badge/Scaleway%20provider-~%3E%202.91-4F0599
+[scaleway-url]: https://registry.terraform.io/providers/scaleway/scaleway/latest
+[release-badge]: https://img.shields.io/github/v/release/tf-scaleway-modules/terraform-scaleway-opensearch?sort=semver&logo=github
+[release-url]: https://github.com/tf-scaleway-modules/terraform-scaleway-opensearch/releases
