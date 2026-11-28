@@ -32,8 +32,8 @@ A Terraform/OpenTofu module for one Scaleway Managed OpenSearch deployment (`sca
 
 ```hcl
 module "opensearch" {
-  source = "git::https://github.com/tf-scaleway-modules/terraform-scaleway-opensearch.git?ref=v1.0.0"
-
+  source  = "tf-scaleway-modules/opensearch/scaleway"
+  version = "~> 1.0"
   name               = "my-search"
   opensearch_version = "2.0"
   node_type          = "SEARCHDB-SHARED-2C-8G"
@@ -53,8 +53,8 @@ resource "scaleway_vpc_private_network" "this" {
 }
 
 module "opensearch" {
-  source = "git::https://github.com/tf-scaleway-modules/terraform-scaleway-opensearch.git?ref=v1.0.0"
-
+  source  = "tf-scaleway-modules/opensearch/scaleway"
+  version = "~> 1.0"
   name               = "my-search"
   opensearch_version = "2.0"
   node_type          = "SEARCHDB-DEDICATED2-2C-8G"
