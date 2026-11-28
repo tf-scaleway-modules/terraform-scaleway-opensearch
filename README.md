@@ -1,93 +1,242 @@
-# Scaleway OpenSearch
+# Scaleway OpenSearch Terraform Module
 
-A Terraform module for creating and managing Scaleway Managed OpenSearch
+[![Apache 2.0][apache-shield]][apache]
+[![Terraform][terraform-badge]][terraform-url]
+[![Scaleway Provider][scaleway-badge]][scaleway-url]
 
-## Getting started
+A Terraform/OpenTofu module for one Scaleway Managed OpenSearch deployment (`scaleway_opensearch_deployment`), private network first, with validated inputs and a password edit that can never destroy your data.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Features
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- **Private network first**: attach a private network, or acknowledge a public API with `public_endpoint = true`; neither is rejected at plan time
+- **Data safety**: editing `admin_user_password` after creation is ignored (the provider would replace the deployment); a documented rotation path replaces it
+- **Validated inputs**: name, version, node count, volume, admin user, password strength, tags, UUIDs
+- **In-place scaling**: `node_count`, `name`, `tags` and `private_network` change without recreation
+- **Useful outputs**: deployment ID and region, private and public API endpoints as `{ host, port }`, Dashboards host
 
-## Add your files
+## Quick Start
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+### Prerequisites
 
+- OpenTofu >= 1.11.0 or Terraform >= 1.11.0
+- A Scaleway account with API credentials configured
+- Scaleway provider `~> 2.91`
+- An **encrypted remote state backend** (the admin password is stored in the state, see [Password and state](#password-and-state))
+
+### Basic Usage
+
+```hcl
+module "opensearch" {
+  source = "git::https://gitlab.com/leminnov/terraform/modules/scaleway-opensearch.git?ref=v1.0.0"
+
+  name               = "my-search"
+  opensearch_version = "2.0"
+  node_type          = "SEARCHDB-SHARED-2C-8G"
+
+  admin_user_password = var.admin_user_password # TF_VAR_admin_user_password, sensitive
+
+  # No private network: the public API must be acknowledged
+  public_endpoint = true
+}
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/leminnov/terraform/modules/scaleway-opensearch.git
-git branch -M main
-git push -uf origin main
+
+### Private network (recommended)
+
+```hcl
+resource "scaleway_vpc_private_network" "this" {
+  name = "search-pn"
+}
+
+module "opensearch" {
+  source = "git::https://gitlab.com/leminnov/terraform/modules/scaleway-opensearch.git?ref=v1.0.0"
+
+  name               = "my-search"
+  opensearch_version = "2.0"
+  node_type          = "SEARCHDB-DEDICATED2-2C-8G"
+  node_count         = 3
+  volume             = { type = "sbs_15k", size_in_gb = 100 }
+  tags               = ["managed_by=terraform"]
+
+  admin_user          = { name = "search_admin" }
+  admin_user_password = var.admin_user_password
+
+  private_network = { pn_id = scaleway_vpc_private_network.this.id }
+}
 ```
 
-## Integrate with your tools
+Connect from the private network to `module.opensearch.private_endpoint.host` on `private_endpoint.port` (https; the API returns a bare host name).
 
-* [Set up project integrations](https://gitlab.com/leminnov/terraform/modules/scaleway-opensearch/-/settings/integrations)
+### Input reference
 
-## Collaborate with your team
+#### name
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+1 to 63 characters: lowercase letters, digits and hyphens, starting with a letter. Required: without a name the provider generates a random one per run.
 
-## Test and Deploy
+#### opensearch_version
 
-Use the built-in continuous integration in GitLab.
+`major.minor`, for example `2.0` (`scw searchdb versions list`). The input is not called `version` because that name is reserved for modules.
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+#### node_type
 
-***
+For example `SEARCHDB-SHARED-2C-8G` or `SEARCHDB-DEDICATED2-2C-8G` (`scw searchdb node-types list`). The catalog is not duplicated in the module: an unknown value fails at apply.
 
-# Editing this README
+#### admin_user and admin_user_password
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+`admin_user = { name = "..." }` sets the user name; `null` uses the provider default. `admin_user_password` is required, at least 12 characters with an uppercase letter, a lowercase letter, a digit and a special character, and sensitive. Provide it with `TF_VAR_admin_user_password`.
 
-## Suggestions for a good README
+#### private_network and public_endpoint
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+`private_network = { pn_id = "<uuid>" }` (or `<region>/<uuid>`) exposes the OpenSearch API on that private network. Without it, `public_endpoint = true` is required. **OpenSearch Dashboards stays on a public URL even with a private network**: this is how Scaleway creates the deployment and cannot be closed from Terraform. It is protected by the deployment credentials only, and a `public_dashboard` check warns about it until you set `public_endpoint = true` to acknowledge it.
 
-## Name
-Choose a self-explaining name for your project.
+#### volume, node_count, tags, project_id, region
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+`volume` defaults to `{ type = "sbs_5k", size_in_gb = 5 }` (`sbs_15k` for more IOPS). `node_count` defaults to 1. `tags` are `key=value` strings. `project_id` and `region` default to the provider's.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+### Changing an applied deployment
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+| Input | Effect |
+|-------|--------|
+| `name`, `tags`, `node_count`, `private_network` | updated in place, no data loss |
+| `opensearch_version`, `node_type`, `volume`, `admin_user.name`, `region`, `project_id` | **replaces the deployment (data loss)**: snapshot first |
+| `admin_user_password` | **ignored after creation** (`lifecycle { ignore_changes = [password] }`) |
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+`private_network` is not read back from the API: it is applied and kept, but a change made outside Terraform is not detected.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+### Password and state
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+The Scaleway provider (2.93.0) has no write-only argument for the deployment password, so `admin_user_password` is stored **in the state** (sensitive, plaintext). Anyone who can read the state is effectively the OpenSearch admin: use an encrypted remote backend with restricted access, and never commit state, plan files or `*.tfvars`. See [SECURITY.md](SECURITY.md).
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+The password is only used to create the deployment. The provider would otherwise replace the deployment when it changes, so the module ignores later edits. To rotate it without recreation, change it in the Scaleway console or with `scw searchdb user update` (then update your secret store); a `scaleway_opensearch_user` resource with `password_wo` can manage additional users with a write-only password.
+
+## Examples
+
+- [Minimal](./examples/minimal/): single node on a public endpoint
+- [Complete](./examples/complete/): VPC and private network, three nodes, `sbs_15k` volume, tags, named admin user
+
+## Security Features
+
+- Private network first, public endpoint is an explicit opt-in
+- Password strength validated at plan time, sensitive everywhere, never in an output
+- Password edits cannot destroy the deployment
+- See [SECURITY.md](SECURITY.md) for what lands in state and the least-privilege notes
+
+## Supported Resources
+
+| Resource | Description |
+|----------|-------------|
+| `scaleway_opensearch_deployment` | The OpenSearch deployment |
+
+## Testing and compatibility
+
+`mise run test` runs the unit suite (mock provider, no account). `mise run test-integration` applies the module to a real Scaleway project (billed, see [TESTING.md](TESTING.md)). Applied before release:
+
+| Release | Checked | Provider | OpenTofu | Terraform | Date |
+|---------|---------|----------|----------|-----------|------|
+| v1.0.0 | `examples/complete` via `mise run test-examples` (private network, 1 node; apply, server-side assertions, empty second plan, destroy) and `tests/integration` (owner run: apply, server-side assertions, credentialed call, empty second plan, destroy) | scaleway 2.93.0 | 1.13.10 | 1.17.2 (`validate` only) | 2026-11-28 |
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+|------|---------|
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
+| <a name="requirement_scaleway"></a> [scaleway](#requirement\_scaleway) | ~> 2.91 |
+
+## Providers
+
+| Name | Version |
+|------|---------|
+| <a name="provider_scaleway"></a> [scaleway](#provider\_scaleway) | ~> 2.91 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+|------|------|
+| [scaleway_opensearch_deployment.this](https://registry.terraform.io/providers/scaleway/scaleway/latest/docs/resources/opensearch_deployment) | resource |
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+|------|-------------|------|---------|:--------:|
+| <a name="input_admin_user"></a> [admin\_user](#input\_admin\_user) | Admin user of the deployment: `name` is its user name. `null`, or a `null` name, uses the default user name of the provider. Changing the name replaces the deployment (data loss). | <pre>object({<br/>    name = optional(string)<br/>  })</pre> | `null` | no |
+| <a name="input_admin_user_password"></a> [admin\_user\_password](#input\_admin\_user\_password) | Password of the admin user, used only when the deployment is created (later changes are ignored, see the README for the rotation path). At least 12 characters with an uppercase letter, a lowercase letter, a digit and a special character. DEVIATION(terraform-security): the provider has no write-only argument for it, so it lands in the state: use an encrypted remote backend. Provide it with `TF_VAR_admin_user_password`, never in a committed file. | `string` | n/a | yes |
+| <a name="input_name"></a> [name](#input\_name) | Name of the deployment. 1 to 63 characters: lowercase letters, digits and hyphens, starting with a letter. Changed in place. | `string` | n/a | yes |
+| <a name="input_node_count"></a> [node\_count](#input\_node\_count) | Number of nodes. Changing it scales the deployment in place, without recreation or data loss. | `number` | `1` | no |
+| <a name="input_node_type"></a> [node\_type](#input\_node\_type) | Node type, which sets CPU and RAM, for example `SEARCHDB-SHARED-2C-8G` or `SEARCHDB-DEDICATED2-2C-8G`. List the types offered with `scw searchdb node-types list`. Changing it replaces the deployment (data loss). | `string` | n/a | yes |
+| <a name="input_opensearch_version"></a> [opensearch\_version](#input\_opensearch\_version) | OpenSearch version as `major.minor`, for example `2.0`. List the versions offered with `scw searchdb versions list`. Changing it replaces the deployment (data loss). | `string` | n/a | yes |
+| <a name="input_private_network"></a> [private\_network](#input\_private\_network) | Private network of the deployment: `pn_id` is the private network ID (`<uuid>` or `<region>/<uuid>`) the OpenSearch API is exposed on. `null` keeps the API on a public endpoint, which requires `public_endpoint = true`. Added or removed in place. | <pre>object({<br/>    pn_id = string<br/>  })</pre> | `null` | no |
+| <a name="input_project_id"></a> [project\_id](#input\_project\_id) | Scaleway Project ID (UUID) in which the deployment is created. `null` uses the default project of the provider configuration; the project actually used is exposed by the `project_id` output. Changing it replaces the deployment. | `string` | `null` | no |
+| <a name="input_public_endpoint"></a> [public\_endpoint](#input\_public\_endpoint) | Acknowledges that the deployment is reachable on a public endpoint. Required (`true`) when `private_network` is null; with a private network it only silences the `public_dashboard` check, because Scaleway keeps OpenSearch Dashboards on a public URL. It changes no argument of the deployment. | `bool` | `false` | no |
+| <a name="input_region"></a> [region](#input\_region) | Scaleway region in which the deployment is created (for example `fr-par`). `null` uses the region of the provider configuration. Changing it replaces the deployment. | `string` | `null` | no |
+| <a name="input_tags"></a> [tags](#input\_tags) | Tags applied to the deployment, as `key=value` strings without spaces. Changed in place. | `list(string)` | `[]` | no |
+| <a name="input_volume"></a> [volume](#input\_volume) | Volume of each node: `type` is `sbs_5k` or `sbs_15k` (IOPS class) and `size_in_gb` its size in GB. Changing either replaces the deployment (data loss). | <pre>object({<br/>    type       = optional(string, "sbs_5k")<br/>    size_in_gb = optional(number, 5)<br/>  })</pre> | <pre>{<br/>  "size_in_gb": 5,<br/>  "type": "sbs_5k"<br/>}</pre> | no |
+
+## Outputs
+
+| Name | Description |
+|------|-------------|
+| <a name="output_dashboard_host"></a> [dashboard\_host](#output\_dashboard\_host) | Public host name of OpenSearch Dashboards (no scheme, port 5601 over https), null when there is none. It stays public even with a private network. |
+| <a name="output_deployment_id"></a> [deployment\_id](#output\_deployment\_id) | The ID of the deployment in the format `{region}/{id}`. |
+| <a name="output_deployment_region"></a> [deployment\_region](#output\_deployment\_region) | The region where the deployment is created. |
+| <a name="output_private_endpoint"></a> [private\_endpoint](#output\_private\_endpoint) | OpenSearch API on the private network as `{ host, port }` (`host` is the bare host name returned by the API, without scheme), null when the deployment has none. |
+| <a name="output_project_id"></a> [project\_id](#output\_project\_id) | The ID of the Scaleway project of the deployment (the provider default project when the project\_id input is null). |
+| <a name="output_public_endpoint"></a> [public\_endpoint](#output\_public\_endpoint) | OpenSearch API on the public network as `{ host, port }` (`host` is the bare host name returned by the API, without scheme), null when the deployment has none. |
+<!-- END_TF_DOCS -->
 
 ## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### Prerequisites
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+This module uses [mise](https://mise.jdx.dev/) for tool management:
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+```bash
+# Install mise (if not already installed)
+curl https://mise.run | sh
+
+# Install required tools
+mise install
+
+# Install pre-commit hooks
+pre-commit install --install-hooks
+
+# Register the OpenSpec standards stores (once per machine)
+mise run spec-setup
+```
+
+Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec): `openspec/specs/` is the module's current contract and [AGENTS.md](AGENTS.md) routes to the engineering standards. Behaviour changes, new inputs, outputs or resources go through a change proposal (`/openspec-propose`) before any code.
+
+### Development Workflow
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes (behaviour changes start with a change proposal, see above)
+4. Run validation:
+   ```bash
+   tofu fmt -recursive
+   tofu validate
+   mise run test
+   mise run spec-validate
+   ```
+5. Pre-commit hooks will automatically run on commit
+6. Submit a merge request
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for details.
+
+## Disclaimer
+
+This module is provided "as is" without warranty. Always test in non-production environments first.
+
+---
+
+[apache]: https://opensource.org/licenses/Apache-2.0
+[apache-shield]: https://img.shields.io/badge/License-Apache%202.0-blue.svg
+[terraform-badge]: https://img.shields.io/badge/Terraform-%3E%3D1.11-623CE4
+[terraform-url]: https://www.terraform.io
+[scaleway-badge]: https://img.shields.io/badge/Scaleway%20Provider-%7E%3E2.91-4f0599
+[scaleway-url]: https://registry.terraform.io/providers/scaleway/scaleway/
