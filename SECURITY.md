@@ -1,5 +1,12 @@
 # Security
 
+## Reporting a vulnerability
+
+Do not open a public issue. Report it privately through
+[GitHub private vulnerability reporting](https://github.com/tf-scaleway-modules/terraform-scaleway-opensearch/security/advisories/new).
+See the [organization security policy](https://github.com/tf-scaleway-modules/.github/blob/main/SECURITY.md)
+for scope and response times.
+
 ## What lands in state
 
 | Item | In state | In plan file | Mitigation |
@@ -30,6 +37,6 @@ Names verified with `scw iam permission-set list` (2026-11-28). No least-privile
 
 Scope the policy to the target project, never the organisation. Plan with `SearchDBReadOnly`, apply with `SearchDBFullAccess` (separate keys for plan and apply).
 
-## CI variables
+## CI secrets
 
-`SCW_ACCESS_KEY`, `SCW_SECRET_KEY` (and the `_LEAST` pair) and `SCW_DEFAULT_PROJECT_ID` are protected and masked CI/CD variables, scoped to the environment `scaleway-sandbox` (the `resource_group` of `test:integration:scaleway`), so only release-tag and schedule pipelines can read them. They are never defined in the repository.
+`SCW_ACCESS_KEY`, `SCW_SECRET_KEY` (and the `_LEAST` pair) and `SCW_DEFAULT_PROJECT_ID` are secrets of the GitHub environment `scaleway-sandbox` (used by `.github/workflows/integration.yml`), restricted to `main` and `v*` tags, so pull requests never read them. They are never defined in the repository.

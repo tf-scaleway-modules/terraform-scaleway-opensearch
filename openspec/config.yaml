@@ -28,8 +28,8 @@ context: |
   OpenSearch deployment (scaleway_opensearch_deployment): version, node type,
   node count, volume, user, password and an optional private network
   attachment. Private network first: a public endpoint is an explicit opt-in.
-  Published on GitLab (leminnov/terraform/modules/scaleway-opensearch);
-  consumers pin a git tag (?ref=vX.Y.Z). Apache-2.0. This repository starts
+  Published on GitHub (tf-scaleway-modules/terraform-scaleway-opensearch; GitLab
+  is a read-only backup mirror); consumers pin a Registry version or a git tag (?ref=vX.Y.Z). Apache-2.0. This repository starts
   at v1.0.0; openspec/specs/ is the contract once the first change is archived.
 
   Stack: HCL only. required_version >= 1.11.0 (write-only arguments, not used

@@ -19,7 +19,7 @@ for d in examples/*/ tests/integration/; do (cd "$d" && tofu init -backend=false
 mise run test     # tofu test
 ```
 
-`tests/main.tftest.hcl` uses `mock_provider "scaleway"` and needs no account. It covers defaults, every input reaching the deployment, one rejected-input run per validation, the public-endpoint guard, the `public_dashboard` check, the endpoint outputs and that a changed `admin_user_password` plans no replacement. CI runs it in `validate:opentofu` (GitLab) and `validate-opentofu` (GitHub).
+`tests/main.tftest.hcl` uses `mock_provider "scaleway"` and needs no account. It covers defaults, every input reaching the deployment, one rejected-input run per validation, the public-endpoint guard, the `public_dashboard` check, the endpoint outputs and that a changed `admin_user_password` plans no replacement. CI runs it in the `validate-opentofu` job of `.github/workflows/ci.yml` and `release.yml`.
 
 ## Integration tests
 
@@ -35,7 +35,7 @@ mise run test     # tofu test
 
 `owner` uses `SCW_ACCESS_KEY` and `SCW_SECRET_KEY`; `least` uses `SCW_ACCESS_KEY_LEAST` and `SCW_SECRET_KEY_LEAST` and is skipped when they are unset. `SCW_DEFAULT_PROJECT_ID` is required. The private network path is covered by applying `examples/complete`.
 
-CI job `test:integration:scaleway` (`.gitlab/integration.yml`) only runs when `SCW_ACCESS_KEY`, `SCW_SECRET_KEY` and `SCW_DEFAULT_PROJECT_ID` are set as protected, masked CI variables scoped to the environment `scaleway-sandbox`, on release tags and schedules, one run at a time (`resource_group: scaleway-sandbox`). `create:release` waits for it when it runs.
+The workflow `.github/workflows/integration.yml` only does something when `SCW_ACCESS_KEY`, `SCW_SECRET_KEY` and `SCW_DEFAULT_PROJECT_ID` exist (otherwise it prints `SKIPPED`). They are environment secrets of the GitHub environment `scaleway-sandbox` (Settings > Environments), with the environment secrets `SCW_ACCESS_KEY`, `SCW_SECRET_KEY` and `SCW_DEFAULT_PROJECT_ID` (and optionally `SCW_ACCESS_KEY_LEAST` and `SCW_SECRET_KEY_LEAST`), deployment branches and tags restricted to `main` and `v*` tags, pointing at a dedicated sandbox project. It runs on release tags, pushes to `main` that change `*.tf` or `tests/`, the weekly schedule and manual dispatch, **never on pull requests**, one run at a time (`concurrency: scaleway-sandbox`).
 
 Treat plan files and state as secrets: `run.sh` keeps them in a private temp directory (mode 700) that is removed on exit; never persist, upload or attach them as CI artifacts.
 

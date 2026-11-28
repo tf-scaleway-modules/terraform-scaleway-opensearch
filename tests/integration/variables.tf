@@ -1,5 +1,5 @@
 variable "suffix" {
-  description = "Unique run suffix (CI pipeline ID or epoch); names are tfmod-opensearch-it-<suffix>."
+  description = "Unique run suffix (CI run id or epoch); names are tfmod-opensearch-it-<suffix>."
   type        = string
 }
 
