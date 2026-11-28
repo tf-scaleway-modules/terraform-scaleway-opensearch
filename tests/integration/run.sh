@@ -10,7 +10,7 @@
 #
 # Environment:
 #   SCW_DEFAULT_PROJECT_ID   project in which everything is created (required)
-#   RUN_SUFFIX               optional, default CI_PIPELINE_ID or the epoch
+#   RUN_SUFFIX               optional, default the CI run id or the epoch
 #
 # Flow: apply a lean one-node deployment, assert server-side with the scw CLI,
 # prove the generated password works with one credentialed call, require an

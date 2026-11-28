@@ -98,11 +98,11 @@ Each directory under `examples/` SHALL hold `providers.tf` with the `provider "s
 - **THEN** it succeeds
 
 ### Requirement: CI validation and scan jobs
-`.gitlab/release.yml` SHALL define `validate:opentofu` (including `tofu test`), `validate:terraform`, `validate:examples`, `validate:tflint` and `security:trivy` (`trivy config` and `trivy fs` with `.trivyignore.yaml`, version equal to the `mise.toml` pin), all listed in the `needs:` of `create:release` (the integration job as `optional: true`); `validate:examples` also covers `tests/integration`; the GitHub workflows run the same checks.
+`.github/workflows/ci.yml` SHALL define `validate-opentofu` (including `tofu test`), `validate-terraform`, `validate-examples`, `validate-tflint` and `security-trivy` (`trivy config` and `trivy fs` with `.trivyignore.yaml`, version equal to the `mise.toml` pin), all listed in the `needs:` of the `create-release` job of `release.yml`; `validate-examples` also covers `tests/integration`. A workflow mirrors `main` and `v*` tags to the read-only GitLab backup.
 
 #### Scenario: Failing unit test
-- **WHEN** a merge request breaks a test in `tests/main.tftest.hcl`
-- **THEN** `validate:opentofu` fails and the release job cannot start
+- **WHEN** a pull request breaks a test in `tests/main.tftest.hcl`
+- **THEN** `validate-opentofu` fails and the release job cannot start
 
 #### Scenario: Broken example
 - **WHEN** an example no longer validates
@@ -143,15 +143,15 @@ Each directory under `examples/` SHALL hold `providers.tf` with the `provider "s
 - **THEN** `mise run test-examples` has passed and the README compatibility table records it
 
 ### Requirement: Integration job in CI
-`.gitlab/integration.yml`, included from `.gitlab-ci.yml`, SHALL define `test:integration:scaleway`, which does not run (`when: never`) unless `SCW_ACCESS_KEY`, `SCW_SECRET_KEY` and `SCW_DEFAULT_PROJECT_ID` are set, runs on release tags and schedules only, uses `resource_group: scaleway-sandbox`, a `timeout` well above create plus destroy and installs tofu with checksum verification.
+`.github/workflows/integration.yml` SHALL print `SKIPPED` and do nothing unless the owner secrets of the environment `scaleway-sandbox` are set, run on release tags, `main`, a weekly schedule and manual dispatch (never on pull requests), use `concurrency: scaleway-sandbox` and install tofu with checksum verification.
 
 #### Scenario: Variables not configured
-- **WHEN** a pipeline runs on a project without the Scaleway CI variables
-- **THEN** the job is not created and the pipeline stays green
+- **WHEN** the workflow runs on a repository without the Scaleway environment secrets
+- **THEN** the job prints `SKIPPED` and stays green
 
 #### Scenario: Release tag with variables
-- **WHEN** a `vX.Y.Z` tag pipeline runs with the variables set
-- **THEN** the job runs once at a time per sandbox and the release waits for it
+- **WHEN** a `vX.Y.Z` tag workflow runs with the secrets set
+- **THEN** the job runs once at a time per sandbox
 
 ### Requirement: Testing and compatibility documentation
 `TESTING.md` SHALL describe the unit suite, the integration suite (modes, credentials, cost) and how to run both. The README compatibility table SHALL record, per release, which examples and the integration fixture were applied, on which provider, OpenTofu and Terraform versions, and the date. `SECURITY.md` SHALL list the least-privilege permission sets.
