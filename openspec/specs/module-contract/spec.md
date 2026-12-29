@@ -98,7 +98,7 @@ Each directory under `examples/` SHALL hold `providers.tf` with the `provider "s
 - **THEN** it succeeds
 
 ### Requirement: CI validation and scan jobs
-`.github/workflows/ci.yml` SHALL define `validate-opentofu` (including `tofu test`), `validate-terraform`, `validate-examples`, `validate-tflint` and `security-trivy` (`trivy config` and `trivy fs` with `.trivyignore.yaml`, version equal to the `mise.toml` pin), all listed in the `needs:` of the `create-release` job of `release.yml`; `validate-examples` also covers `tests/integration`. A workflow mirrors `main` and `v*` tags to the read-only GitLab backup.
+`ci.yml` SHALL run (shared workflows) `validate-opentofu` (including `tofu test`), `validate-terraform`, `validate-examples`, `validate-tflint` and `security-trivy` (`trivy config` and `trivy fs` with `.trivyignore.yaml`, version equal to the `mise.toml` pin), all listed in the `needs:` of the `create-release` job of `release.yml`; `validate-examples` also covers `tests/integration`. A workflow mirrors `main` and `v*` tags to the read-only GitLab backup.
 
 #### Scenario: Failing unit test
 - **WHEN** a pull request breaks a test in `tests/main.tftest.hcl`
@@ -147,7 +147,7 @@ Each directory under `examples/` SHALL hold `providers.tf` with the `provider "s
 
 #### Scenario: Variables not configured
 - **WHEN** the workflow runs on a repository without the Scaleway environment secrets
-- **THEN** the job prints `SKIPPED` and stays green
+- **THEN** the run prints a `SKIPPED` warning and shows the test job as skipped
 
 #### Scenario: Release tag with variables
 - **WHEN** a `vX.Y.Z` tag workflow runs with the secrets set
