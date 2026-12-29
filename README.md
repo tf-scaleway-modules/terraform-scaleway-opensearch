@@ -143,14 +143,14 @@ The password is only used to create the deployment. The provider would otherwise
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.11.0 |
 | <a name="requirement_scaleway"></a> [scaleway](#requirement\_scaleway) | ~> 2.91 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="provider_scaleway"></a> [scaleway](#provider\_scaleway) | ~> 2.91 |
 
 ## Modules
@@ -160,13 +160,13 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [scaleway_opensearch_deployment.this](https://registry.terraform.io/providers/scaleway/scaleway/latest/docs/resources/opensearch_deployment) | resource |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_admin_user"></a> [admin\_user](#input\_admin\_user) | Admin user of the deployment: `name` is its user name. `null`, or a `null` name, uses the default user name of the provider. Changing the name replaces the deployment (data loss). | <pre>object({<br/>    name = optional(string)<br/>  })</pre> | `null` | no |
 | <a name="input_admin_user_password"></a> [admin\_user\_password](#input\_admin\_user\_password) | Password of the admin user, used only when the deployment is created (later changes are ignored, see the README for the rotation path). At least 12 characters with an uppercase letter, a lowercase letter, a digit and a special character. DEVIATION(terraform-security): the provider has no write-only argument for it, so it lands in the state: use an encrypted remote backend. Provide it with `TF_VAR_admin_user_password`, never in a committed file. | `string` | n/a | yes |
 | <a name="input_name"></a> [name](#input\_name) | Name of the deployment. 1 to 63 characters: lowercase letters, digits and hyphens, starting with a letter. Changed in place. | `string` | n/a | yes |
@@ -183,7 +183,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_dashboard_host"></a> [dashboard\_host](#output\_dashboard\_host) | Public host name of OpenSearch Dashboards (no scheme, port 5601 over https), null when there is none. It stays public even with a private network. |
 | <a name="output_deployment_id"></a> [deployment\_id](#output\_deployment\_id) | The ID of the deployment in the format `{region}/{id}`. |
 | <a name="output_deployment_region"></a> [deployment\_region](#output\_deployment\_region) | The region where the deployment is created. |
